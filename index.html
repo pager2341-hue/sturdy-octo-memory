@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Isekai RPG 3D</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; color: #00ffcc; font-family: sans-serif; touch-action: none; }
+        #ui { position: absolute; top: 20px; left: 20px; z-index: 10; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px; pointer-events: none; }
+        #attack-btn { position: absolute; bottom: 40px; right: 40px; width: 80px; height: 80px; background: rgba(255,0,0,0.6); border: 3px solid #fff; border-radius: 50%; color: #fff; font-weight: bold; z-index: 20; outline: none; }
+        #joy-base { position: absolute; bottom: 40px; left: 40px; width: 100px; height: 100px; background: rgba(255,255,255,0.1); border: 2px solid #00ffcc; border-radius: 50%; z-index: 20; }
+        #joy-stick { position: absolute; top: 30px; left: 30px; width: 40px; height: 40px; background: #fff; border-radius: 50%; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <b>Player:</b> <span id="pName">Adventurer</span><br>
+        <b>Kills:</b> <span id="pKills">0</span>
+    </div>
+
+    <button id="attack-btn">ATTACK</button>
+    <div id="joy-base"><div id="joy-stick"></div></div>
+
+    <script type="module">
+        import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.module.js';
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        // Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyAiEx6C2P-Ly-zwQbDvmOZPwkFHhIC1Prs",
+            authDomain: "isekai-game-d2b11.firebaseapp.com",
+            projectId: "isekai-game-d2b11",
+            storageBucket: "isekai-game-d2b11.firebasestorage.app",
+            messagingSenderId: "148136784251",
+            appId: "1:148136784251:web:6e86de199174388f290dde"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+
+        let scene, camera, renderer, player, moveX = 0, moveZ = 0, kills = 0, monsters = [];
+
+        // Game Init (Login မစောင့်ဘဲ တန်းစတင်မယ်)
+        function initGame() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            const grid = new THREE.GridHelper(100, 50, 0x00ffcc, 0x222222);
+            scene.add(grid);
+
+            player = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshPhongMaterial({ color: 0x00aaff }));
+            player.position.y = 1;
+            scene.add(player);
+
+            const light = new THREE.DirectionalLight(0xffffff, 1);
+            light.position.set(5, 10, 5);
+            scene.add(light);
+            scene.add(new THREE.AmbientLight(0x404040, 0.8));
+
+            camera.position.set(0, 5, 10);
+            
+            setInterval(spawnMonster, 3000);
+            animate();
+        }
+
+        function spawnMonster() {
+            const monster = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xff0044 }));
+            monster.position.set(Math.random() * 40 - 20, 0.5, Math.random() * 40 - 20);
+            scene.add(monster);
+            monsters.push(monster);
+        }
+
+        document.getElementById('attack-btn').onclick = () => {
+            monsters.forEach((m, i) => {
+                if (m.position.distanceTo(player.position) < 3) {
+                    scene.remove(m);
+                    monsters.splice(i, 1);
+                    kills++;
+                    document.getElementById('pKills').innerText = kills;
+                }
+            });
+        };
+
+        const stick = document.getElementById('joy-stick');
+        const base = document.getElementById('joy-base');
+        base.addEventListener('touchmove', (e) => {
+            const t = e.touches[0];
+            const rect = base.getBoundingClientRect();
+            const dx = t.clientX - (rect.left + 50);
+            const dy = t.clientY - (rect.top + 50);
+            const dist = Math.min(Math.sqrt(dx * dx + dy * dy), 35);
+            const angle = Math.atan2(dy, dx);
+            moveX = Math.cos(angle) * (dist / 35) * 0.2;
+            moveZ = Math.sin(angle) * (dist / 35) * 0.2;
+            stick.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px)`;
+        });
+        base.addEventListener('touchend', () => { moveX = 0; moveZ = 0; stick.style.transform = "none"; });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (player) {
+                player.position.x += moveX;
+                player.position.z += moveZ;
+                camera.position.set(player.position.x, 5, player.position.z + 10);
+                camera.lookAt(player.position);
+            }
+            renderer.render(scene, camera);
+        }
+
+        // Firebase Auth Listener
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                document.getElementById('pName').innerText = user.displayName;
+                console.log("User Logged In:", user.displayName);
+            } else {
+                console.log("No User Logged In");
+            }
+        });
+
+        // Start everything
+        initGame();
+    </script>
+</body>
+</html>
+
